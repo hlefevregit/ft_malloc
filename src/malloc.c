@@ -68,7 +68,15 @@ static size_t   align_to_page(size_t size)
     size_t  page;
 
     page = get_page_size();
-    return ((size + page - 1) & ~(page - 1));
+    return (ALIGN_PAGE(size, page));
+}
+
+size_t  get_zone_size(size_t alloc_max)
+{
+    size_t  min_size;
+
+    min_size = sizeof(t_heap) + 100 * (sizeof(t_block) + alloc_max);
+    return (align_to_page(min_size));
 }
 
 void	*alloc_large(size_t size)

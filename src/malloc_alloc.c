@@ -6,12 +6,11 @@
 /*   By: hugo <hugo@student.42.fr>                  +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/04/28 14:00:00 by hugo              #+#    #+#             */
-/*   Updated: 2026/04/28 15:06:32 by hugo             ###   ########.fr       */
+/*   Updated: 2026/04/28 14:00:00 by hugo             ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "malloc.h"
-#include <sys/mman.h>
 
 void	*malloc(size_t size)
 {
@@ -21,40 +20,26 @@ void	*malloc(size_t size)
 	t_block	*block;
 	t_heap	*new_zone;
 
-	if (size == 0) {
+	if (size == 0)
 		return (NULL);
-	}
 
 	aligned = ALIGN16(size);
 
 	if (aligned <= TINY_MAX) {
 		list = &g_alloc_heap.tiny;
-		zone_size = TINY_ZONE;
+		zone_size = get_zone_size(TINY_MAX);
 	} else if (aligned <= SMALL_MAX) {
 		list = &g_alloc_heap.small;
-		zone_size = SMALL_ZONE;
+		zone_size = get_zone_size(SMALL_MAX);
 	} else {
 		return (alloc_large(aligned));
 	}
 
 	block = find_free_block(*list, aligned);
 	if (!block) {
-		void *ptr = mmap(NULL, zone_size,
-				PROT_READ | PROT_WRITE,
-				MAP_ANONYMOUS | MAP_PRIVATE,
-				-1, 0);
-		if (ptr == MAP_FAILED)
+		new_zone = create_zone(zone_size);
+		if (!new_zone)
 			return (NULL);
-		new_zone = (t_heap *)ptr;
-		new_zone->total_size = zone_size;
-		new_zone->next = NULL;
-
-		t_block *first_block = (t_block *)((char *)new_zone + sizeof(t_heap));
-		first_block->size = zone_size - sizeof(t_heap) - sizeof(t_block);
-		first_block->free = 1;
-		first_block->prev = NULL;
-		first_block->next = NULL;
-
 		if (!*list)
 			*list = new_zone;
 		else {
@@ -63,7 +48,7 @@ void	*malloc(size_t size)
 				cur = cur->next;
 			cur->next = new_zone;
 		}
-		block = first_block;
+		block = (t_block *)(new_zone + 1);
 	}
 
 	split_block(block, aligned);
